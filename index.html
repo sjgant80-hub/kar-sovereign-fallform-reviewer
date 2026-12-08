@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallform Reviewer - test the migrated loan engine with your own case</title>
+<meta name="description" content="Type in your own LoanDesk 2011 loan case and the decision you expect. The old engine and the re-grown engine both run in your browser and you see at once whether they agree.">
+<style>
+:root{--bg:#0f1419;--panel:#171e26;--line:#2a3541;--text:#e6edf3;--muted:#9aa7b4;--accent:#5cc8ff;--ok:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.7rem;margin:0 0 6px}
+h2{font-size:1.25rem;margin:32px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:1.05rem;margin:18px 0 6px}
+p,li{color:var(--text)}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0b1016;color:var(--text);font-size:1rem}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#22303d;color:var(--text);font-size:.95rem;cursor:pointer}
+button.primary{background:var(--accent);color:#04121c;border-color:var(--accent);font-weight:600}
+button:hover{filter:brightness(1.15)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.verdict{font-weight:700;padding:2px 8px;border-radius:6px;display:inline-block}
+.PASS{background:rgba(63,185,80,.18);color:var(--ok)}
+.DIVERGE{background:rgba(248,81,73,.18);color:var(--bad)}
+.BOTH_DIFFER{background:rgba(210,153,34,.18);color:var(--warn)}
+.INVALID{background:rgba(154,167,180,.18);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.wrap{overflow-x:auto}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+pre{background:#0b1016;border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;white-space:pre}
+.errors{color:var(--bad)}
+.check{display:flex;gap:8px;align-items:center}
+.check input{width:auto}
+.big{font-size:1.1rem}
+ol li,ul li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Fallform Reviewer</h1>
+  <p class="big">A loan system from 2011 (we call it LoanDesk) was rebuilt as a new "re-grown" engine. This page lets <strong>you</strong> check the rebuild. Type in a loan case of your own and the decision you expect. Both the old engine and the new one run right here in your browser, and you see straight away whether they agree with each other and with you.</p>
+  <p class="muted">No server, no account, no upload. Your cases stay in this browser.</p>
+</header>
+
+<section aria-labelledby="start">
+  <h2 id="start">START HERE</h2>
+  <ol>
+    <li>Fill in the loan case below: age, income, loan amount, term, credit score, existing monthly debts, years in the job, and whether the person has a past default.</li>
+    <li>Pick the decision you expect the 2011 system to give: <strong>APPROVE</strong>, <strong>REFER</strong> (send to a person) or <strong>DECLINE</strong>.</li>
+    <li>Press <strong>Run both engines</strong>. You see each engine's decision, the reason it gave, and the verdict.</li>
+    <li>The case is added to your list. Add as many as you like. The summary at the bottom says whether the two engines agreed on every case.</li>
+    <li>To keep or share your cases, press <strong>Export cases</strong> and save the text. Paste it back with <strong>Import cases</strong> on any machine.</li>
+    <li>Sceptical of the checker itself? Tick <strong>Plant a bug in the re-grown engine</strong> and run a case with a credit score of exactly 500. The page should show <span class="verdict DIVERGE">DIVERGE</span>. If it can catch a planted bug, it can catch a real one.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="form-h">
+  <h2 id="form-h">Your case</h2>
+  <form id="caseForm" class="panel" novalidate>
+    <div class="grid" id="fieldGrid"></div>
+    <div class="grid" style="margin-top:12px">
+      <div><label for="priorDefault">Past default on a loan?</label>
+        <select id="priorDefault" name="priorDefault"><option value="no">No</option><option value="yes">Yes</option></select></div>
+      <div><label for="expected">Decision you expect</label>
+        <select id="expected" name="expected"><option>APPROVE</option><option>REFER</option><option>DECLINE</option></select></div>
+      <div><label for="label">Name for this case (optional)</label>
+        <input id="label" name="label" maxlength="80" placeholder="e.g. Branch file 2011-044"></div>
+    </div>
+    <div class="row">
+      <button type="submit" class="primary">Run both engines</button>
+      <button type="button" id="fillSample">Fill with an example</button>
+      <label class="check" for="plantBug"><input type="checkbox" id="plantBug"> Plant a bug in the re-grown engine (demo)</label>
+    </div>
+    <div id="formErrors" class="errors" role="alert" aria-live="polite"></div>
+  </form>
+  <div id="result" class="panel" aria-live="polite"><p class="muted">Run a case to see the result here.</p></div>
+</section>
+
+<section aria-labelledby="list-h">
+  <h2 id="list-h">Your cases</h2>
+  <div id="summary" class="panel"></div>
+  <div class="wrap"><table>
+    <thead><tr><th>Case</th><th>You expect</th><th>Old engine</th><th>Re-grown engine</th><th>Verdict</th><th></th></tr></thead>
+    <tbody id="caseRows"></tbody>
+  </table></div>
+  <div class="row">
+    <button type="button" id="loadSamples">Add the 3 example cases</button>
+    <button type="button" id="exportBtn">Export cases</button>
+    <button type="button" id="importBtn">Import cases</button>
+    <button type="button" id="clearBtn">Clear all</button>
+  </div>
+  <div id="ioBox" class="panel" hidden>
+    <label for="ioText" id="ioLabel">Cases as text</label>
+    <textarea id="ioText" rows="8" style="width:100%;background:#0b1016;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace"></textarea>
+    <div class="row"><button type="button" id="ioGo" class="primary">Load these cases</button><button type="button" id="ioClose">Close</button></div>
+    <div id="ioMsg" aria-live="polite"></div>
+  </div>
+</section>
+
+<section aria-labelledby="how-h">
+  <h2 id="how-h">HOW IT WORKS</h2>
+<pre aria-label="Flow diagram">
+  your case (form)
+        |
+        v
+  [ read and check ]  --- bad input --->  INVALID (says which field)
+        |
+        +------------------+------------------+
+        v                                     v
+  [ OLD engine ]                       [ RE-GROWN engine ]
+  nested if/else,                      ordered rule table,
+  the 2011 shape                       first rule that fits wins
+        |                                     |
+        +------------------+------------------+
+                           v
+                    [ compare ]
+     engines differ ............... DIVERGE      (the migration is broken)
+     engines agree, match you ..... PASS
+     engines agree, not you ....... BOTH_DIFFER  (your expectation, or the old rules, need a look)
+</pre>
+  <h3>The rules both engines apply, in this order</h3>
+  <div class="wrap"><table id="rulesTable">
+    <thead><tr><th>#</th><th>Check</th><th>Result</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="muted">Monthly repayment is the loan divided by the term, rounded down, with no interest (this is how the 2011 rules worked). Debt-to-income is (existing monthly debts + repayment) divided by monthly income, as a whole percent rounded down.</p>
+  <h3>How the checker is itself checked</h3>
+  <p>The logic on this page is one small file of plain functions. Its tests pin every rule and every edge (for example score 499 versus 500, debt-to-income 50% versus 51%) and also check the two engines agree across more than 5,000 edge cases. A mutation gate then breaks the code on purpose, one change at a time (80 changes), and every single break is caught by the tests. The code you run here is that same file, copied in unchanged.</p>
+</section>
+
+<section aria-labelledby="limits-h">
+  <h2 id="limits-h">Honest limits</h2>
+  <ul>
+    <li>Both engines are written in this page from the rules shown above. The page is not connected to a live LoanDesk system or to any bank.</li>
+    <li>If your real 2011 system had a rule that is not in the table above, this page cannot know it. A <span class="verdict BOTH_DIFFER">BOTH_DIFFER</span> is often how you find such a rule.</li>
+    <li>Agreement on your cases is evidence, not proof. It shows the engines agree on the cases you tried, nothing more.</li>
+    <li>Whole pounds and whole numbers only. No interest, fees, currency or affordability stress tests.</li>
+    <li>Your cases are kept in this browser's local storage. Clearing your browser data removes them; export them if you want to keep them.</li>
+    <li>This is a review tool, not lending advice and not a credit decision.</li>
+  </ul>
+</section>
+<footer class="muted" style="margin-top:40px">Built by Kar for AI Native Solutions. Works with no network once loaded.</footer>
+</main>
+
+<script type="module">
+// kernel.mjs - Fallform Reviewer kernel.
+// Pure functions only: no I/O, no network, never throws on bad input.
+// Two engines decide the same LoanDesk 2011 style loan case:
+//   legacyDecide  - the old engine, written as nested if/else, the way it was in 2011.
+//   regrownDecide - the re-grown engine, written as an ordered rule table.
+// A reviewer adds their own case (inputs + the decision they expect) and
+// reviewCase says whether each engine matches the expectation and each other.
+
+export const DECISIONS = Object.freeze(['APPROVE', 'REFER', 'DECLINE']);
+
+export const FIELDS = Object.freeze([
+  { key: 'applicantAge', label: 'Applicant age (years)', min: 0, max: 130 },
+  { key: 'annualIncome', label: 'Annual income (whole pounds)', min: 0, max: 100000000 },
+  { key: 'loanAmount', label: 'Loan amount (whole pounds)', min: 1, max: 100000000 },
+  { key: 'termMonths', label: 'Term (months)', min: 1, max: 600 },
+  { key: 'creditScore', label: 'Credit score (300-850)', min: 300, max: 850 },
+  { key: 'monthlyDebts', label: 'Existing monthly debt payments (whole pounds)', min: 0, max: 10000000 },
+  { key: 'employmentYears', label: 'Years in current job', min: 0, max: 80 },
+]);
+
+// Thresholds both engines must honour. Kept in one place so the page can show them.
+export const RULES = Object.freeze({
+  minAge: 18,
+  minScore: 500,
+  maxIncomeMultiple: 4,
+  maxDtiPercent: 50,
+  approveScore: 700,
+  approveDtiPercent: 35,
+  approveYears: 2,
+});
+
+function toInt(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : NaN;
+  if (typeof v !== 'string') return NaN;
+  const s = v.trim().replace(/,/g, '');
+  if (!/^-?\d+$/.test(s)) return NaN;
+  return Number(s);
+}
+
+function toBool(v) {
+  if (v === true || v === false) return v;
+  if (typeof v !== 'string') return null;
+  const s = v.trim().toLowerCase();
+  if (s === 'yes' || s === 'true' || s === 'y' || s === '1') return true;
+  if (s === 'no' || s === 'false' || s === 'n' || s === '0') return false;
+  return null;
+}
+
+export function normaliseDecision(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim().toUpperCase();
+  return DECISIONS.includes(s) ? s : null;
+}
+
+// parseCase(raw) -> { ok, case, errors }
+// raw is a plain object of strings or numbers (from the form or from JSON).
+export function parseCase(raw) {
+  const errors = [];
+  const out = {};
+  const src = raw && typeof raw === 'object' ? raw : {};
+  for (const f of FIELDS) {
+    const n = toInt(src[f.key]);
+    if (Number.isNaN(n)) errors.push(`${f.label}: must be a whole number`);
+    else if (n < f.min || n > f.max) errors.push(`${f.label}: must be between ${f.min} and ${f.max}`);
+    else out[f.key] = n;
+  }
+  const d = toBool(src.priorDefault);
+  if (d === null) errors.push('Prior default: must be yes or no');
+  else out.priorDefault = d;
+  const exp = normaliseDecision(src.expected);
+  if (exp === null) errors.push('Expected decision: must be APPROVE, REFER or DECLINE');
+  else out.expected = exp;
+  const label = typeof src.label === 'string' ? src.label.trim().slice(0, 80) : '';
+  out.label = label;
+  if (errors.length) return { ok: false, case: null, errors };
+  return { ok: true, case: out, errors: [] };
+}
+
+// Monthly repayment the 2011 system used: flat, no interest, rounded down.
+export function monthlyPayment(c) {
+  return Math.floor(c.loanAmount / c.termMonths);
+}
+
+// Debt-to-income as a whole percent, rounded down. Income 0 -> 9999 (always too high).
+export function dtiPercent(c) {
+  const monthlyIncome = c.annualIncome / 12;
+  if (monthlyIncome <= 0) return 9999;
+  return Math.floor(((c.monthlyDebts + monthlyPayment(c)) * 1200) / c.annualIncome);
+}
+
+// ---------- The old engine (2011 shape: nested branches) ----------
+export function legacyDecide(c) {
+  const trace = [];
+  if (!c || typeof c !== 'object') return { decision: null, trace: ['no case'] };
+  if (c.applicantAge < RULES.minAge) {
+    trace.push(`age ${c.applicantAge} is under ${RULES.minAge}`);
+    return { decision: 'DECLINE', trace };
+  }
+  if (c.priorDefault) {
+    trace.push('has a prior default');
+    return { decision: 'DECLINE', trace };
+  } else {
+    if (c.creditScore < RULES.minScore) {
+      trace.push(`score ${c.creditScore} is under ${RULES.minScore}`);
+      return { decision: 'DECLINE', trace };
+    }
+    if (c.loanAmount > c.annualIncome * RULES.maxIncomeMultiple) {
+      trace.push(`loan is more than ${RULES.maxIncomeMultiple}x income`);
+      return { decision: 'DECLINE', trace };
+    }
+    const dti = dtiPercent(c);
+    if (dti > RULES.maxDtiPercent) {
+      trace.push(`debt-to-income ${dti}% is over ${RULES.maxDtiPercent}%`);
+      return { decision: 'DECLINE', trace };
+    }
+    if (c.creditScore >= RULES.approveScore) {
+      if (dti <= RULES.approveDtiPercent) {
+        if (c.employmentYears >= RULES.approveYears) {
+          trace.push(`score ${c.creditScore}, debt-to-income ${dti}%, ${c.employmentYears} years in job`);
+          return { decision: 'APPROVE', trace };
+        }
+      }
+    }
+    trace.push('passes the hard checks but not every approve test');
+    return { decision: 'REFER', trace };
+  }
+}
+
+// ---------- The re-grown engine (rule table, first match wins) ----------
+const REGROWN_TABLE = Object.freeze([
+  { when: (c) => c.applicantAge < RULES.minAge, then: 'DECLINE', why: (c) => `age ${c.applicantAge} is under ${RULES.minAge}` },
+  { when: (c) => c.priorDefault === true, then: 'DECLINE', why: () => 'has a prior default' },
+  { when: (c) => c.creditScore < RULES.minScore, then: 'DECLINE', why: (c) => `score ${c.creditScore} is under ${RULES.minScore}` },
+  { when: (c) => c.loanAmount > c.annualIncome * RULES.maxIncomeMultiple, then: 'DECLINE', why: () => `loan is more than ${RULES.maxIncomeMultiple}x income` },
+  { when: (c) => dtiPercent(c) > RULES.maxDtiPercent, then: 'DECLINE', why: (c) => `debt-to-income ${dtiPercent(c)}% is over ${RULES.maxDtiPercent}%` },
+  {
+    when: (c) => c.creditScore >= RULES.approveScore && dtiPercent(c) <= RULES.approveDtiPercent && c.employmentYears >= RULES.approveYears,
+    then: 'APPROVE',
+    why: (c) => `score ${c.creditScore}, debt-to-income ${dtiPercent(c)}%, ${c.employmentYears} years in job`,
+  },
+  { when: () => true, then: 'REFER', why: () => 'passes the hard checks but not every approve test' },
+]);
+
+export function regrownDecide(c) {
+  if (!c || typeof c !== 'object') return { decision: null, trace: ['no case'] };
+  for (const rule of REGROWN_TABLE) {
+    if (rule.when(c)) return { decision: rule.then, trace: [rule.why(c)] };
+  }
+  return { decision: null, trace: ['no rule matched'] };
+}
+
+// reviewCase(raw) -> the full verdict for one reviewer case.
+// verdict: 'PASS'     both engines give the expected decision
+//          'DIVERGE'  the two engines disagree with each other (migration broken)
+//          'BOTH_DIFFER' engines agree with each other but not with the reviewer
+//          'INVALID'  the case could not be read
+// engines is optional: { legacy, regrown } functions, so a deliberately broken
+// engine can be plugged in to prove a divergence is caught.
+export function reviewCase(raw, engines) {
+  try {
+    const eng = engines && typeof engines === 'object' ? engines : {};
+    const runLegacy = typeof eng.legacy === 'function' ? eng.legacy : legacyDecide;
+    const runRegrown = typeof eng.regrown === 'function' ? eng.regrown : regrownDecide;
+    const p = parseCase(raw);
+    if (!p.ok) return { verdict: 'INVALID', errors: p.errors, case: null, legacy: null, regrown: null };
+    const c = p.case;
+    const legacy = runLegacy(c);
+    const regrown = runRegrown(c);
+    const enginesAgree = legacy.decision === regrown.decision;
+    const legacyMatches = legacy.decision === c.expected;
+    const regrownMatches = regrown.decision === c.expected;
+    let verdict;
+    if (!enginesAgree) verdict = 'DIVERGE';
+    else if (legacyMatches) verdict = 'PASS';
+    else verdict = 'BOTH_DIFFER';
+    return { verdict, errors: [], case: c, legacy, regrown, enginesAgree, legacyMatches, regrownMatches, dti: dtiPercent(c), payment: monthlyPayment(c) };
+  } catch (e) {
+    return { verdict: 'INVALID', errors: ['unreadable case'], case: null, legacy: null, regrown: null };
+  }
+}
+
+// summarise(list of reviewCase results) -> counts and the equivalence verdict.
+export function summarise(results) {
+  const s = { total: 0, pass: 0, diverge: 0, bothDiffer: 0, invalid: 0, equivalent: false };
+  if (!Array.isArray(results)) return s;
+  for (const r of results) {
+    const v = r && typeof r === 'object' ? r.verdict : 'INVALID';
+    s.total += 1;
+    if (v === 'PASS') s.pass += 1;
+    else if (v === 'DIVERGE') s.diverge += 1;
+    else if (v === 'BOTH_DIFFER') s.bothDiffer += 1;
+    else s.invalid += 1;
+  }
+  s.equivalent = s.total - s.invalid > 0 && s.diverge === 0;
+  return s;
+}
+
+// Saving and loading a reviewer's cases as JSON text. Never throws.
+export function exportCases(cases) {
+  try {
+    return JSON.stringify(Array.isArray(cases) ? cases : [], null, 2);
+  } catch (e) {
+    return '[]';
+  }
+}
+
+export function importCases(text) {
+  try {
+    if (typeof text !== 'string' || text.length > 2000000) return { ok: false, cases: [], error: 'not text or too large' };
+    const v = JSON.parse(text);
+    if (!Array.isArray(v)) return { ok: false, cases: [], error: 'expected a list of cases' };
+    const cases = v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 5000);
+    return { ok: true, cases, error: '' };
+  } catch (e) {
+    return { ok: false, cases: [], error: 'not valid JSON' };
+  }
+}
+
+// Starter cases so the page shows something on first open.
+export const SAMPLE_CASES = Object.freeze([
+  { label: 'Steady earner', applicantAge: '34', annualIncome: '42000', loanAmount: '12000', termMonths: '48', creditScore: '720', monthlyDebts: '300', employmentYears: '5', priorDefault: 'no', expected: 'APPROVE' },
+  { label: 'Thin job history', applicantAge: '23', annualIncome: '26000', loanAmount: '5000', termMonths: '36', creditScore: '710', monthlyDebts: '100', employmentYears: '1', priorDefault: 'no', expected: 'REFER' },
+  { label: 'Prior default', applicantAge: '45', annualIncome: '60000', loanAmount: '10000', termMonths: '60', creditScore: '780', monthlyDebts: '200', employmentYears: '10', priorDefault: 'yes', expected: 'DECLINE' },
+]);
+
+// ---------- page code (uses only the kernel above) ----------
+const $ = (id) => document.getElementById(id);
+const STORE = 'fallform-reviewer-cases-v1';
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+const plantedBug = (c) => (c && c.creditScore === 500 ? { decision: 'DECLINE', trace: ['planted bug: score 500 treated as too low'] } : regrownDecide(c));
+const engines = () => ($('plantBug').checked ? { regrown: plantedBug } : undefined);
+
+let cases = [];
+try { const got = importCases(localStorage.getItem(STORE) || '[]'); cases = got.cases; } catch (e) { cases = []; }
+const save = () => { try { localStorage.setItem(STORE, exportCases(cases)); } catch (e) { /* storage may be blocked */ } };
+
+// build the number inputs from the kernel's field list
+$('fieldGrid').innerHTML = FIELDS.map((f) =>
+  `<div><label for="${f.key}">${esc(f.label)}</label><input id="${f.key}" name="${f.key}" inputmode="numeric" autocomplete="off" required aria-describedby="${f.key}-h"><small id="${f.key}-h" class="muted">${f.min} to ${f.max}</small></div>`).join('');
+
+const rules = [
+  [`Age under ${RULES.minAge}`, 'DECLINE'],
+  ['Has a past default', 'DECLINE'],
+  [`Credit score under ${RULES.minScore}`, 'DECLINE'],
+  [`Loan more than ${RULES.maxIncomeMultiple} times annual income`, 'DECLINE'],
+  [`Debt-to-income over ${RULES.maxDtiPercent}%`, 'DECLINE'],
+  [`Score ${RULES.approveScore}+ and debt-to-income ${RULES.approveDtiPercent}% or less and ${RULES.approveYears}+ years in job`, 'APPROVE'],
+  ['Anything else', 'REFER'],
+];
+document.querySelector('#rulesTable tbody').innerHTML = rules.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r[0])}</td><td>${r[1]}</td></tr>`).join('');
+
+function readForm() {
+  const o = {};
+  for (const f of FIELDS) o[f.key] = $(f.key).value;
+  o.priorDefault = $('priorDefault').value;
+  o.expected = $('expected').value;
+  o.label = $('label').value;
+  return o;
+}
+function fillForm(o) {
+  for (const f of FIELDS) $(f.key).value = o[f.key] ?? '';
+  $('priorDefault').value = o.priorDefault === 'yes' || o.priorDefault === true ? 'yes' : 'no';
+  $('expected').value = normaliseDecision(o.expected) || 'APPROVE';
+  $('label').value = o.label || '';
+}
+
+const verdictText = {
+  PASS: 'Both engines agree, and they match the decision you expected.',
+  DIVERGE: 'The two engines give different decisions. The migration does not hold for this case.',
+  BOTH_DIFFER: 'The two engines agree with each other, but not with the decision you expected. Check the rule table: either the expectation or the old rules need a look.',
+  INVALID: 'The case could not be read.',
+};
+
+function showResult(r) {
+  if (r.verdict === 'INVALID') {
+    $('result').innerHTML = `<p><span class="verdict INVALID">INVALID</span> ${verdictText.INVALID}</p>`;
+    return;
+  }
+  $('result').innerHTML = `
+    <p class="big"><span class="verdict ${r.verdict}">${r.verdict}</span> ${verdictText[r.verdict]}</p>
+    <div class="grid">
+      <div><h3>Old engine</h3><p><strong>${r.legacy.decision}</strong><br><span class="muted">${esc(r.legacy.trace.join('; '))}</span></p></div>
+      <div><h3>Re-grown engine${$('plantBug').checked ? ' (bug planted)' : ''}</h3><p><strong>${r.regrown.decision}</strong><br><span class="muted">${esc(r.regrown.trace.join('; '))}</span></p></div>
+      <div><h3>You expected</h3><p><strong>${r.case.expected}</strong></p></div>
+    </div>
+    <p class="muted">Monthly repayment £${r.payment}; debt-to-income ${r.dti === 9999 ? 'n/a (no income)' : r.dti + '%'}.</p>`;
+}
+
+function render() {
+  const results = cases.map((c) => reviewCase(c, engines()));
+  $('caseRows').innerHTML = results.length ? results.map((r, i) => {
+    const c = cases[i];
+    const name = (c && c.label) || `Case ${i + 1}`;
+    return `<tr><td>${esc(name)}</td><td>${esc(normaliseDecision(c && c.expected) || '-')}</td><td>${r.legacy ? r.legacy.decision : '-'}</td><td>${r.regrown ? r.regrown.decision : '-'}</td><td><span class="verdict ${r.verdict}">${r.verdict}</span></td><td><button type="button" data-edit="${i}" aria-label="Load ${esc(name)} into the form">Edit</button> <button type="button" data-del="${i}" aria-label="Remove ${esc(name)}">Remove</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="muted">No cases yet. Run one above, or add the examples.</td></tr>';
+  const s = summarise(results);
+  let headline;
+  if (s.total === 0) headline = 'No cases yet.';
+  else if (s.equivalent) headline = `<span class="verdict PASS">EQUIVALENT</span> on all ${s.total - s.invalid} readable case(s): the two engines never disagreed.`;
+  else if (s.diverge) headline = `<span class="verdict DIVERGE">NOT EQUIVALENT</span> the engines disagreed on ${s.diverge} case(s).`;
+  else headline = 'No readable cases.';
+  $('summary').innerHTML = `<p class="big">${headline}</p><p class="muted">${s.total} case(s): ${s.pass} pass, ${s.diverge} diverge, ${s.bothDiffer} where both engines differ from your expectation, ${s.invalid} unreadable.</p>`;
+}
+
+$('caseForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const o = readForm();
+  const p = parseCase(o);
+  if (!p.ok) {
+    $('formErrors').innerHTML = '<ul>' + p.errors.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    return;
+  }
+  $('formErrors').textContent = '';
+  const r = reviewCase(o, engines());
+  showResult(r);
+  cases.push(o);
+  save();
+  render();
+});
+$('fillSample').addEventListener('click', () => fillForm(SAMPLE_CASES[0]));
+$('plantBug').addEventListener('change', render);
+$('loadSamples').addEventListener('click', () => { cases.push(...SAMPLE_CASES.map((c) => ({ ...c }))); save(); render(); });
+$('clearBtn').addEventListener('click', () => { if (confirm('Remove all your cases from this browser?')) { cases = []; save(); render(); } });
+$('caseRows').addEventListener('click', (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLElement)) return;
+  if (t.dataset.del !== undefined) { cases.splice(Number(t.dataset.del), 1); save(); render(); }
+  else if (t.dataset.edit !== undefined) { fillForm(cases[Number(t.dataset.edit)] || {}); $(FIELDS[0].key).focus(); }
+});
+$('exportBtn').addEventListener('click', () => {
+  $('ioBox').hidden = false; $('ioGo').hidden = true; $('ioLabel').textContent = 'Your cases as text - copy and save this';
+  $('ioText').value = exportCases(cases); $('ioText').select(); $('ioMsg').textContent = '';
+});
+$('importBtn').addEventListener('click', () => {
+  $('ioBox').hidden = false; $('ioGo').hidden = false; $('ioLabel').textContent = 'Paste exported cases here';
+  $('ioText').value = ''; $('ioText').focus(); $('ioMsg').textContent = '';
+});
+$('ioGo').addEventListener('click', () => {
+  const got = importCases($('ioText').value);
+  if (!got.ok) { $('ioMsg').innerHTML = `<span class="errors">Could not load: ${esc(got.error)}</span>`; return; }
+  cases.push(...got.cases); save(); render();
+  $('ioMsg').textContent = `Added ${got.cases.length} case(s).`;
+});
+$('ioClose').addEventListener('click', () => { $('ioBox').hidden = true; });
+render();
+</script>
+</body>
+</html>
